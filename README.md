@@ -9,6 +9,8 @@ A [Jennifer](https://jennifer-lang.dev/) client for the
 newer: system and metrics, the array, disks, shares and parity checks, Docker™
 containers, virtual machines, notifications, logs and API keys.
 
+This deck is part of [Deckyard](https://github.com/deckyard), community decks for [Jennifer](https://jennifer-lang.dev/).
+
 **[Documentation](https://deckyard.github.io/deck-unraid/)**
 
 ## Install
