@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 /**
  * White-box tests for unraid: jennifer test src/unraid_test.j
@@ -819,4 +819,24 @@ func testAFakeServerLeftWaitingFailsTheTest() {
         $message = $e.message;
     }
     testing.assertContains($message, "still waiting for a request after 200 ms");
+}
+
+# A server that takes the connection and never answers: the idle timeout is
+# the generic kind "timeout", passed on rather than rewrapped as "unraid", and
+# its message names the operation but never the API key.
+func testTimeoutStaysATimeout() {
+    def srv as httpd.Server init httpd.listen("127.0.0.1:0");
+    def addr as string init httpd.address($srv);
+    def kind as string init "";
+    def message as string init "";
+    try {
+        online(withTimeout(withApiKey(client("http://" + $addr), "test-key_1"), 300));
+    } catch (e) {
+        $kind = $e.kind;
+        $message = $e.message;
+    }
+    httpd.shutdown($srv);
+    testing.assertEqual($kind, "timeout");
+    testing.assertTrue(strings.startsWith($message, "unraid: online: "));
+    testing.assertFalse(strings.contains($message, "test-key_1"));
 }

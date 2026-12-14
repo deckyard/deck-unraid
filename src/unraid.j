@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 # pragma-jennifer-capability: net
 
 /**
@@ -16,9 +16,11 @@
  * Unraid serves a self-signed certificate unless one was set up: trust it
  * with `withCaCert`, or turn checking off with `withInsecure`. Every failure
  * is an `UnraidError` (kind "unraid", with the HTTP `status` and the GraphQL
- * error `codes`), except a reply over its size cap: kind "limit", and a
- * server that cannot be reached: the `net.NetError` (kind "net") of the
- * `http` module, passed on unchanged.
+ * error `codes`), except the kinds every library shares: a reply over its
+ * size cap ("limit"), a deadline ("timeout"), a reply cut short ("closed")
+ * and a cancelled task ("cancelled") keep their kind, and a server that
+ * cannot be reached is the `net.NetError` (kind "net") of the `http` module,
+ * passed on unchanged.
  *
  * @module unraid
  * @see https://docs.unraid.net/API/
@@ -671,7 +673,7 @@ func endpointOf(address as string) {
  * @example
  *   def c as unraid.Client init unraid.client("tower.local");
  */
-export func client(address as string) {
+export func client(address as string) as Client {
     def c as Client;
     $c.url = endpointOf($address);
     $c.pollMs = 1000;
@@ -686,7 +688,7 @@ export func client(address as string) {
  * @return {Client} the changed copy
  * @throws {Error} kind `"unraid"` on another character (the key is not repeated)
  */
-export func withApiKey(c as Client, key as string) {
+export func withApiKey(c as Client, key as string) as Client {
     if (not regex.matches("^[A-Za-z0-9_-]+$", $key)) {
         fail("an API key is letters, digits, - and _");
     }
@@ -706,7 +708,7 @@ export func withApiKey(c as Client, key as string) {
  * @example
  *   def c as unraid.Client init unraid.withPlainHttp(unraid.client("http://tower.lan"));
  */
-export func withPlainHttp(c as Client) {
+export func withPlainHttp(c as Client) as Client {
     $c.allowPlainHttp = true;
     return $c;
 }
@@ -719,7 +721,7 @@ export func withPlainHttp(c as Client) {
  * @param pem {bytes} the certificate
  * @return {Client} the changed copy
  */
-export func withCaCert(c as Client, pem as bytes) {
+export func withCaCert(c as Client, pem as bytes) as Client {
     $c.caCert = $pem;
     $c.insecure = false;
     return $c;
@@ -732,7 +734,7 @@ export func withCaCert(c as Client, pem as bytes) {
  * @param c {Client} the client
  * @return {Client} the changed copy
  */
-export func withInsecure(c as Client) {
+export func withInsecure(c as Client) as Client {
     $c.insecure = true;
     return $c;
 }
@@ -744,7 +746,7 @@ export func withInsecure(c as Client) {
  * @param ms {int} milliseconds; 0 for the default, 30 s
  * @return {Client} the changed copy
  */
-export func withTimeout(c as Client, ms as int) {
+export func withTimeout(c as Client, ms as int) as Client {
     $c.timeoutMs = $ms;
     return $c;
 }
@@ -757,7 +759,7 @@ export func withTimeout(c as Client, ms as int) {
  * @param n {int} retries, 0 for none
  * @return {Client} the changed copy
  */
-export func withRetries(c as Client, n as int) {
+export func withRetries(c as Client, n as int) as Client {
     $c.retries = $n;
     return $c;
 }
@@ -769,7 +771,7 @@ export func withRetries(c as Client, n as int) {
  * @param ms {int} milliseconds between checks
  * @return {Client} the changed copy
  */
-export func withPollInterval(c as Client, ms as int) {
+export func withPollInterval(c as Client, ms as int) as Client {
     $c.pollMs = $ms;
     return $c;
 }
@@ -829,8 +831,9 @@ func gql(c as Client) {
 
 /**
  * Send a document and return its `data`, turning any failure into an
- * `unraid` error that names what was asked; a reached cap stays kind
- * "limit" and a `net.NetError` (kind "net") goes on unchanged.
+ * `unraid` error that names what was asked; a generic kind ("limit",
+ * "timeout", "closed", "cancelled") keeps its kind with the same message, and
+ * a `net.NetError` (kind "net") goes on unchanged.
  *
  * @param c {Client} the client
  * @param what {string} the operation, for the message
@@ -854,9 +857,11 @@ func run(c as Client, what as string, document as string, variables as json.Valu
         if (strings.startsWith($message, "graphql: ")) {
             $message = $message[9..];
         }
-        # a reply over its size cap stays a reached cap
-        if ($e.kind == "limit") {
-            throw Error{kind: "limit", message: "unraid: " + $what + ": " + plain($message, 300)};
+        # the kinds every library shares keep their kind: a reply over its
+        # size cap, a deadline, a peer closing mid-reply, a cancelled task
+        if ($e.kind == "limit" or $e.kind == "timeout" or $e.kind == "closed" or
+            $e.kind == "cancelled") {
+            throw Error{kind: $e.kind, message: "unraid: " + $what + ": " + plain($message, 300)};
         }
         def status as int init 0;
         def codes as list of string init [];
@@ -912,7 +917,7 @@ func checkId(id as string, what as string) {
  * @example
  *   def d as json.Value init unraid.query($c, 'query { online }', json.map());
  */
-export func query(c as Client, document as string, variables as json.Value) {
+export func query(c as Client, document as string, variables as json.Value) as json.Value {
     return run($c, "query", $document, $variables);
 }
 
@@ -1049,7 +1054,7 @@ func count(v as json.Value, ptr as string) {
  * @return {bool} the answer
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func online(c as Client) {
+export func online(c as Client) as bool {
     return flag(run($c, "online", 'query { online }', json.map()), "/online");
 }
 
@@ -1060,7 +1065,7 @@ export func online(c as Client) {
  * @return {Versions} the versions
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func version(c as Client) {
+export func version(c as Client) as Versions {
     def d as json.Value init run(
         $c,
         "version",
@@ -1080,7 +1085,7 @@ export func version(c as Client) {
  * @return {SystemInfo} the summary
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func info(c as Client) {
+export func info(c as Client) as SystemInfo {
     def d as json.Value init run(
         $c,
         "info",
@@ -1109,7 +1114,7 @@ export func info(c as Client) {
  * @return {Metrics} the figures
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func metrics(c as Client) {
+export func metrics(c as Client) as Metrics {
     def d as json.Value init run(
         $c,
         "metrics",
@@ -1133,7 +1138,7 @@ export func metrics(c as Client) {
  * @return {list of Service} the services
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func services(c as Client) {
+export func services(c as Client) as list of Service {
     def d as json.Value init run(
         $c,
         "services",
@@ -1158,7 +1163,7 @@ export func services(c as Client) {
  * @return {list of UpsDevice} the devices; empty without one
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func upsDevices(c as Client) {
+export func upsDevices(c as Client) as list of UpsDevice {
     def d as json.Value init run(
         $c,
         "upsDevices",
@@ -1190,7 +1195,7 @@ export func upsDevices(c as Client) {
  * @return {list of LogFile} the files
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func logFiles(c as Client) {
+export func logFiles(c as Client) as list of LogFile {
     def d as json.Value init run(
         $c,
         "logFiles",
@@ -1220,7 +1225,7 @@ export func logFiles(c as Client) {
  * @return {LogChunk} the lines
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func readLog(c as Client, path as string, lines as int, startLine as int) {
+export func readLog(c as Client, path as string, lines as int, startLine as int) as LogChunk {
     if ($path == "" or regex.matches("[\\x00-\\x1f\\x7f]", $path)) {
         fail("readLog: a path is not empty and holds no control characters");
     }
@@ -1347,7 +1352,7 @@ func arrayAt(d as json.Value, p as string) {
  * @return {StorageArray} the array
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func array(c as Client) {
+export func array(c as Client) as StorageArray {
     def d as json.Value init run(
         $c,
         "array",
@@ -1390,7 +1395,7 @@ func setArrayState(c as Client, what as string, desired as string, passphrase as
  * @return {StorageArray} the array afterwards
  * @throws {Error} kind `"unraid"` when the server refuses, or a passphrase would go over http://
  */
-export func startArray(c as Client, passphrase as string) {
+export func startArray(c as Client, passphrase as string) as StorageArray {
     return setArrayState($c, "startArray", "START", $passphrase);
 }
 
@@ -1401,7 +1406,7 @@ export func startArray(c as Client, passphrase as string) {
  * @return {StorageArray} the array afterwards
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func stopArray(c as Client) {
+export func stopArray(c as Client) as StorageArray {
     return setArrayState($c, "stopArray", "STOP", "");
 }
 
@@ -1413,7 +1418,7 @@ export func stopArray(c as Client) {
  * @return {ArrayDisk} the disk afterwards
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func mountDisk(c as Client, id as string) {
+export func mountDisk(c as Client, id as string) as ArrayDisk {
     checkId($id, "disk");
     def d as json.Value init run(
         $c,
@@ -1431,7 +1436,7 @@ export func mountDisk(c as Client, id as string) {
  * @return {ArrayDisk} the disk afterwards
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func unmountDisk(c as Client, id as string) {
+export func unmountDisk(c as Client, id as string) as ArrayDisk {
     checkId($id, "disk");
     def d as json.Value init run(
         $c,
@@ -1450,7 +1455,7 @@ export func unmountDisk(c as Client, id as string) {
  * @return {StorageArray} the array afterwards
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func addDiskToArray(c as Client, id as string, slot as int) {
+export func addDiskToArray(c as Client, id as string, slot as int) as StorageArray {
     checkId($id, "disk");
     def input as json.Value init withVar("id", $id);
     if ($slot >= 0) {
@@ -1472,7 +1477,7 @@ export func addDiskToArray(c as Client, id as string, slot as int) {
  * @param id {string} the disk's id
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func clearDiskStats(c as Client, id as string) {
+export func clearDiskStats(c as Client, id as string) as null {
     checkId($id, "disk");
     def d as json.Value init run(
         $c,
@@ -1518,7 +1523,7 @@ func diskAt(d as json.Value, p as string) {
  * @return {list of Disk} the disks
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func disks(c as Client) {
+export func disks(c as Client) as list of Disk {
     def d as json.Value init run(
         $c,
         "disks",
@@ -1538,7 +1543,7 @@ export func disks(c as Client) {
  * @return {list of Disk} the disks
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func assignableDisks(c as Client) {
+export func assignableDisks(c as Client) as list of Disk {
     def d as json.Value init run(
         $c,
         "assignableDisks",
@@ -1559,7 +1564,7 @@ export func assignableDisks(c as Client) {
  * @return {Disk} the disk
  * @throws {Error} kind `"unraid"` when there is none with that id
  */
-export func disk(c as Client, id as string) {
+export func disk(c as Client, id as string) as Disk {
     checkId($id, "disk");
     def d as json.Value init run(
         $c,
@@ -1579,7 +1584,7 @@ export func disk(c as Client, id as string) {
  * @return {list of Share} the shares
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func shares(c as Client) {
+export func shares(c as Client) as list of Share {
     def d as json.Value init run(
         $c,
         "shares",
@@ -1610,7 +1615,7 @@ export func shares(c as Client) {
  * @return {ParityCheck} the check
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func parityStatus(c as Client) {
+export func parityStatus(c as Client) as ParityCheck {
     def d as json.Value init run(
         $c,
         "parityStatus",
@@ -1626,7 +1631,7 @@ export func parityStatus(c as Client) {
  * @return {list of ParityCheck} the checks, as the server orders them
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func parityHistory(c as Client) {
+export func parityHistory(c as Client) as list of ParityCheck {
     def d as json.Value init run(
         $c,
         "parityHistory",
@@ -1660,7 +1665,7 @@ func parityMutation(c as Client, what as string, document as string, variables a
  * @param correct {bool} write corrections, not only count errors
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func startParityCheck(c as Client, correct as bool) {
+export func startParityCheck(c as Client, correct as bool) as null {
     parityMutation(
         $c,
         "startParityCheck",
@@ -1674,7 +1679,7 @@ export func startParityCheck(c as Client, correct as bool) {
  * @param c {Client} the client
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func pauseParityCheck(c as Client) {
+export func pauseParityCheck(c as Client) as null {
     parityMutation($c, "pauseParityCheck", 'mutation { parityCheck { pause } }', json.map());
 }
 
@@ -1684,7 +1689,7 @@ export func pauseParityCheck(c as Client) {
  * @param c {Client} the client
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func resumeParityCheck(c as Client) {
+export func resumeParityCheck(c as Client) as null {
     parityMutation($c, "resumeParityCheck", 'mutation { parityCheck { resume } }', json.map());
 }
 
@@ -1694,7 +1699,7 @@ export func resumeParityCheck(c as Client) {
  * @param c {Client} the client
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func cancelParityCheck(c as Client) {
+export func cancelParityCheck(c as Client) as null {
     parityMutation($c, "cancelParityCheck", 'mutation { parityCheck { cancel } }', json.map());
 }
 
@@ -1777,7 +1782,7 @@ func containersAt(d as json.Value, p as string) {
  * @return {list of Container} the containers
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func containers(c as Client) {
+export func containers(c as Client) as list of Container {
     def d as json.Value init run(
         $c,
         "containers",
@@ -1794,7 +1799,7 @@ export func containers(c as Client) {
  * @return {Container} the container
  * @throws {Error} kind `"unraid"` when there is none with that id
  */
-export func container(c as Client, id as string) {
+export func container(c as Client, id as string) as Container {
     checkId($id, "container");
     def d as json.Value init run(
         $c,
@@ -1815,7 +1820,7 @@ export func container(c as Client, id as string) {
  * @return {Container} the container
  * @throws {Error} kind `"unraid"` when none has that name
  */
-export func containerByName(c as Client, name as string) {
+export func containerByName(c as Client, name as string) as Container {
     def wanted as string init $name;
     if (strings.startsWith($wanted, "/")) {
         $wanted = $wanted[1..];
@@ -1858,7 +1863,7 @@ func containerAction(c as Client, verb as string, what as string, id as string) 
  * @return {Container} the container afterwards
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func startContainer(c as Client, id as string) {
+export func startContainer(c as Client, id as string) as Container {
     return containerAction($c, "start", "startContainer", $id);
 }
 
@@ -1870,7 +1875,7 @@ export func startContainer(c as Client, id as string) {
  * @return {Container} the container afterwards
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func stopContainer(c as Client, id as string) {
+export func stopContainer(c as Client, id as string) as Container {
     return containerAction($c, "stop", "stopContainer", $id);
 }
 
@@ -1882,7 +1887,7 @@ export func stopContainer(c as Client, id as string) {
  * @return {Container} the container afterwards
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func restartContainer(c as Client, id as string) {
+export func restartContainer(c as Client, id as string) as Container {
     return containerAction($c, "restart", "restartContainer", $id);
 }
 
@@ -1894,7 +1899,7 @@ export func restartContainer(c as Client, id as string) {
  * @return {Container} the container afterwards
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func pauseContainer(c as Client, id as string) {
+export func pauseContainer(c as Client, id as string) as Container {
     return containerAction($c, "pause", "pauseContainer", $id);
 }
 
@@ -1906,7 +1911,7 @@ export func pauseContainer(c as Client, id as string) {
  * @return {Container} the container afterwards
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func unpauseContainer(c as Client, id as string) {
+export func unpauseContainer(c as Client, id as string) as Container {
     return containerAction($c, "unpause", "unpauseContainer", $id);
 }
 
@@ -1918,7 +1923,7 @@ export func unpauseContainer(c as Client, id as string) {
  * @return {Container} the container afterwards
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func updateContainer(c as Client, id as string) {
+export func updateContainer(c as Client, id as string) as Container {
     return containerAction($c, "updateContainer", "updateContainer", $id);
 }
 
@@ -1929,7 +1934,7 @@ export func updateContainer(c as Client, id as string) {
  * @return {list of Container} the containers afterwards
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func updateAllContainers(c as Client) {
+export func updateAllContainers(c as Client) as list of Container {
     def d as json.Value init run(
         $c,
         "updateAllContainers",
@@ -1946,7 +1951,7 @@ export func updateAllContainers(c as Client) {
  * @param withImage {bool} remove its image too
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func removeContainer(c as Client, id as string, withImage as bool) {
+export func removeContainer(c as Client, id as string, withImage as bool) as null {
     checkId($id, "container");
     def vars as json.Value init json.set(withVar("id", $id), "/withImage", $withImage);
     def d as json.Value init run(
@@ -1969,7 +1974,11 @@ export func removeContainer(c as Client, id as string, withImage as bool) {
  * @return {ContainerLogs} the lines and the cursor to continue from
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func containerLogs(c as Client, id as string, since as string, tail as int) {
+export func containerLogs(
+    c as Client,
+    id as string,
+    since as string,
+    tail as int) as ContainerLogs {
     checkId($id, "container");
     def vars as json.Value init withVar("id", $id);
     if ($since != "") {
@@ -2002,7 +2011,7 @@ export func containerLogs(c as Client, id as string, since as string, tail as in
  * @param entries {list of Autostart} one per container
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func setAutostart(c as Client, entries as list of Autostart) {
+export func setAutostart(c as Client, entries as list of Autostart) as null {
     def items as json.Value init json.list();
     for (def e in $entries) {
         checkId($e.id, "container");
@@ -2028,7 +2037,7 @@ export func setAutostart(c as Client, entries as list of Autostart) {
  * @return {list of Vm} the machines; empty when VMs are disabled
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func vms(c as Client) {
+export func vms(c as Client) as list of Vm {
     def d as json.Value init run(
         $c,
         "vms",
@@ -2069,7 +2078,7 @@ func bareId(id as string) {
  * @return {Vm} the machine
  * @throws {Error} kind `"unraid"` when there is none with that id
  */
-export func vm(c as Client, id as string) {
+export func vm(c as Client, id as string) as Vm {
     checkId($id, "VM");
     for (def m in vms($c)) {
         if ($m.id == $id or bareId($m.id) == bareId($id)) {
@@ -2087,7 +2096,7 @@ export func vm(c as Client, id as string) {
  * @return {Vm} the machine
  * @throws {Error} kind `"unraid"` when none has that name
  */
-export func vmByName(c as Client, name as string) {
+export func vmByName(c as Client, name as string) as Vm {
     for (def m in vms($c)) {
         if ($m.name == $name) {
             return $m;
@@ -2124,7 +2133,7 @@ func vmAction(c as Client, verb as string, what as string, id as string) {
  * @param id {string} its id
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func startVm(c as Client, id as string) {
+export func startVm(c as Client, id as string) as null {
     vmAction($c, "start", "startVm", $id);
 }
 
@@ -2136,7 +2145,7 @@ export func startVm(c as Client, id as string) {
  * @param id {string} its id
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func stopVm(c as Client, id as string) {
+export func stopVm(c as Client, id as string) as null {
     vmAction($c, "stop", "stopVm", $id);
 }
 
@@ -2147,7 +2156,7 @@ export func stopVm(c as Client, id as string) {
  * @param id {string} its id
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func forceStopVm(c as Client, id as string) {
+export func forceStopVm(c as Client, id as string) as null {
     vmAction($c, "forceStop", "forceStopVm", $id);
 }
 
@@ -2158,7 +2167,7 @@ export func forceStopVm(c as Client, id as string) {
  * @param id {string} its id
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func pauseVm(c as Client, id as string) {
+export func pauseVm(c as Client, id as string) as null {
     vmAction($c, "pause", "pauseVm", $id);
 }
 
@@ -2169,7 +2178,7 @@ export func pauseVm(c as Client, id as string) {
  * @param id {string} its id
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func resumeVm(c as Client, id as string) {
+export func resumeVm(c as Client, id as string) as null {
     vmAction($c, "resume", "resumeVm", $id);
 }
 
@@ -2180,7 +2189,7 @@ export func resumeVm(c as Client, id as string) {
  * @param id {string} its id
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func rebootVm(c as Client, id as string) {
+export func rebootVm(c as Client, id as string) as null {
     vmAction($c, "reboot", "rebootVm", $id);
 }
 
@@ -2191,7 +2200,7 @@ export func rebootVm(c as Client, id as string) {
  * @param id {string} its id
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func resetVm(c as Client, id as string) {
+export func resetVm(c as Client, id as string) as null {
     vmAction($c, "reset", "resetVm", $id);
 }
 
@@ -2205,7 +2214,7 @@ export func resetVm(c as Client, id as string) {
  * @return {Vm} the machine in that state
  * @throws {Error} kind `"unraid"` on an unknown state, or when time runs out
  */
-export func waitVm(c as Client, id as string, state as string, timeoutMs as int) {
+export func waitVm(c as Client, id as string, state as string, timeoutMs as int) as Vm {
     if (not lists.contains(VM_STATES, $state)) {
         fail("waitVm: unknown state " + shown($state));
     }
@@ -2283,7 +2292,7 @@ export func notifications(
     archived as bool,
     importance as string,
     offset as int,
-    limit as int) {
+    limit as int) as list of Notification {
     checkImportance($importance, true);
     if ($offset < 0 or $limit < 1) {
         fail("notifications: offset is 0 or more and limit 1 or more");
@@ -2333,7 +2342,7 @@ func countsAt(d as json.Value, p as string) {
  * @return {NotificationOverview} the counts
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func notificationOverview(c as Client) {
+export func notificationOverview(c as Client) as NotificationOverview {
     def d as json.Value init run(
         $c,
         "notificationOverview",
@@ -2391,7 +2400,7 @@ export func notify(
     subject as string,
     description as string,
     importance as string,
-    link as string) {
+    link as string) as Notification {
     def d as json.Value init run(
         $c,
         "notify",
@@ -2420,7 +2429,7 @@ export func notifyOnce(
     subject as string,
     description as string,
     importance as string,
-    link as string) {
+    link as string) as bool {
     def d as json.Value init run(
         $c,
         "notifyOnce",
@@ -2436,7 +2445,7 @@ export func notifyOnce(
  * @param id {string} its id
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func archiveNotification(c as Client, id as string) {
+export func archiveNotification(c as Client, id as string) as null {
     checkId($id, "notification");
     run(
         $c,
@@ -2452,7 +2461,7 @@ export func archiveNotification(c as Client, id as string) {
  * @param id {string} its id
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func unarchiveNotification(c as Client, id as string) {
+export func unarchiveNotification(c as Client, id as string) as null {
     checkId($id, "notification");
     def ids as json.Value init json.append(json.list(), "", $id);
     run(
@@ -2470,7 +2479,7 @@ export func unarchiveNotification(c as Client, id as string) {
  * @param archived {bool} whether it is an archived one
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func deleteNotification(c as Client, id as string, archived as bool) {
+export func deleteNotification(c as Client, id as string, archived as bool) as null {
     checkId($id, "notification");
     def kind as string init "UNREAD";
     if ($archived) {
@@ -2490,7 +2499,7 @@ export func deleteNotification(c as Client, id as string, archived as bool) {
  * @param importance {string} `INFO`, `WARNING` or `ALERT`; "" for all
  * @throws {Error} kind `"unraid"` on a bad importance, or when the server refuses
  */
-export func archiveAll(c as Client, importance as string) {
+export func archiveAll(c as Client, importance as string) as null {
     checkImportance($importance, true);
     def vars as json.Value init json.map();
     if ($importance != "") {
@@ -2513,7 +2522,7 @@ export func archiveAll(c as Client, importance as string) {
  * @return {list of ApiKey} the keys, `key` ""
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func apiKeys(c as Client) {
+export func apiKeys(c as Client) as list of ApiKey {
     def d as json.Value init run(
         $c,
         "apiKeys",
@@ -2549,7 +2558,7 @@ export func createApiKey(
     c as Client,
     name as string,
     description as string,
-    roles as list of string) {
+    roles as list of string) as ApiKey {
     if (strings.trim($name) == "") {
         fail("createApiKey: the name is empty");
     }
@@ -2590,7 +2599,7 @@ export func createApiKey(
  * @param id {string} its id
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func deleteApiKey(c as Client, id as string) {
+export func deleteApiKey(c as Client, id as string) as null {
     checkId($id, "API key");
     def input as json.Value init json.set(json.map(), "/ids", json.append(json.list(), "", $id));
     def d as json.Value init run(
@@ -2610,7 +2619,7 @@ export func deleteApiKey(c as Client, id as string) {
  * @return {list of Plugin} the plugins
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func plugins(c as Client) {
+export func plugins(c as Client) as list of Plugin {
     def d as json.Value init run($c, "plugins", 'query { plugins { name version } }', json.map());
     def out as list of Plugin init [];
     for (def i in 0..count($d, "/plugins")) {
@@ -2627,7 +2636,7 @@ export func plugins(c as Client) {
  * @return {Flash} the device
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func flash(c as Client) {
+export func flash(c as Client) as Flash {
     def d as json.Value init run(
         $c,
         "flash",
@@ -2655,7 +2664,7 @@ export func backupFlash(
     c as Client,
     remoteName as string,
     sourcePath as string,
-    destinationPath as string) {
+    destinationPath as string) as FlashBackup {
     def input as json.Value init json.set(json.map(), "/remoteName", $remoteName);
     $input = json.set(
         json.set($input, "/sourcePath", $sourcePath),
@@ -2679,7 +2688,7 @@ export func backupFlash(
  * @return {list of RcloneRemote} the remotes
  * @throws {Error} kind `"unraid"` when the request fails
  */
-export func rcloneRemotes(c as Client) {
+export func rcloneRemotes(c as Client) as list of RcloneRemote {
     def d as json.Value init run(
         $c,
         "rcloneRemotes",
@@ -2707,7 +2716,7 @@ export func createRcloneRemote(
     c as Client,
     name as string,
     type as string,
-    parameters as json.Value) {
+    parameters as json.Value) as RcloneRemote {
     def input as json.Value init json.set(json.set(json.map(), "/name", $name), "/type", $type);
     $input = json.set($input, "/parameters", $parameters);
     def d as json.Value init run(
@@ -2728,7 +2737,7 @@ export func createRcloneRemote(
  * @param name {string} its name
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func deleteRcloneRemote(c as Client, name as string) {
+export func deleteRcloneRemote(c as Client, name as string) as null {
     def d as json.Value init run(
         $c,
         "deleteRcloneRemote " + shown($name),
@@ -2747,7 +2756,7 @@ export func deleteRcloneRemote(c as Client, name as string) {
  * @param comment {string} the new description
  * @throws {Error} kind `"unraid"` when the server refuses
  */
-export func setServerIdentity(c as Client, name as string, comment as string) {
+export func setServerIdentity(c as Client, name as string, comment as string) as null {
     if (strings.trim($name) == "") {
         fail("setServerIdentity: the name is empty");
     }
