@@ -15,8 +15,8 @@ sends any document.
 Not in scope:
 
 - **Live updates.** GraphQL subscriptions over `graphql-ws` wait until the
-  subprotocol is confirmed on a server; `websocket.connectOptions` can
-  already offer it.
+  subprotocol is confirmed on a server; `websocket.connectWith` can
+  already offer it (`Options.protocols`).
 - **The older web UI and SSH.** The deck uses only the documented API; no
   scraping, no `exec`.
 - **`jennifer-tiny`.** It has no `net` capability.
@@ -70,9 +70,11 @@ Not in scope:
   before any reply) is a `net.NetError`, kind `"net"`, passed on unchanged
   so its `reason`, `sent` and `replied` stay readable; its message names
   only the host and port.
-- Any other failure from the `graphql` module, such as a timeout, is
-  rewrapped as an `UnraidError`, with `status` and `codes` copied from a
-  `graphql` error.
+- A deadline (`"timeout"`), a reply cut short (`"closed"`) and a cancelled
+  task (`"cancelled"`) keep their kind too, with the operation in the
+  message.
+- Any other failure from the `graphql` module is rewrapped as an
+  `UnraidError`, with `status` and `codes` copied from a `graphql` error.
 
 ## Security and limits
 
@@ -117,10 +119,8 @@ Not in scope:
 
 ## Dependencies on the interpreter
 
-- Floor `jennifer >=0.28.0` (the calls 0.29.0 removes are replaced by their 0.28.0 forms); 0.27.0 was the first release whose `graphql` module has
-  `withSkipVerify` (the stance-8 name for `insecure`, removed in 0.28.0) and
-  `allowInsecureHttp`; `withRetries`, `withTimeout` and `withBackoff` came in
-  0.26.0. The default binary only.
+- Floor `jennifer >=0.29.0`, for declared return types on the exported
+  functions. The default binary only.
 - `graphql.GraphqlError` with `status` and `codes`, and thrown structs
   classified by kind (`jennifer` `6abf345`, the error-struct work of M28.51
   to M28.57); transport failures as `net.NetError` (M28.65).

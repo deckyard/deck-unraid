@@ -14,6 +14,7 @@
 - [Virtual machines](vms.md)
 - [Notifications](notifications.md)
 - [Administration](admin.md)
+- [Errors](errors.md)
 
 # Reference
 
