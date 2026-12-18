@@ -203,7 +203,8 @@ func testClientSettings() {
 }
 
 func testReaders() {
-    def v as json.Value init json.decode('{"n":5,"s":"12","f":1.5,"x":"no","z":null,"b":true,"l":["a","b"]}');
+    def v as json.Value init json.decode('{"n":5,"s":"12","f":1.5,"x":"no","z":null,"b":true,' +
+        '"l":["a","b"]}');
     testing.assertEqual(whole($v, "/n", -1), 5);
     testing.assertEqual(whole($v, "/s", -1), 12);
     testing.assertEqual(whole($v, "/f", -1), 1);
@@ -248,11 +249,13 @@ func testErrorsAreUnraid() {
         ok('null'),
         Reply{
             status: 200,
-            body: '{"data":null,"errors":[{"message":"Forbidden resource","extensions":{"code":"FORBIDDEN"}}]}'
+            body: '{"data":null,"errors":[{"message":"Forbidden resource",' +
+                '"extensions":{"code":"FORBIDDEN"}}]}'
         },
         Reply{
             status: 401,
-            body: '{"errors":[{"message":"No API key provided","extensions":{"code":"UNAUTHENTICATED"}}]}'
+            body: '{"errors":[{"message":"No API key provided",' +
+                '"extensions":{"code":"UNAUTHENTICATED"}}]}'
         },
         Reply{status: 502, body: "<html>bad gateway</html>"}
     ]);
@@ -370,12 +373,22 @@ func testKeyOverHttpsOrLoopbackOrOptIn() {
 func testSystem() {
     def f as Fake init fake([
         ok('{"info":{"versions":{"core":{"unraid":"7.2.0","api":"4.10.0","kernel":"6.12.24"}}}}'),
-        ok('{"vars":{"name":"Tower","version":"7.2.0","timeZone":"Europe/Vienna"},"info":{"os":{"hostname":"tower","distro":"Unraid OS","release":"7.2.0","kernel":"6.12.24","arch":"x64","uptime":"2026-11-01T08:00:00Z"},"cpu":{"brand":"Ryzen 7 5700G","cores":8,"threads":16}}}'),
-        ok('{"metrics":{"cpu":{"percentTotal":12.5},"memory":{"total":"34359738368","used":8589934592,"available":"25769803776","percentTotal":25.0,"swapTotal":0,"swapUsed":0}}}'),
-        ok('{"services":[{"name":"unraid-api","online":true,"version":"4.10.0"},{"name":"flash-backup","online":null,"version":null}]}'),
-        ok('{"upsDevices":[{"id":"ups","name":"APC","model":"Back-UPS 700","status":"Online","battery":{"chargeLevel":100,"estimatedRuntime":2400,"health":"Good"},"power":{"loadPercentage":18,"inputVoltage":230.0,"outputVoltage":230.0}}]}'),
-        ok('{"logFiles":[{"name":"syslog","path":"/var/log/syslog","size":51200,"modifiedAt":"2026-11-04T10:00:00Z"}]}'),
-        ok('{"logFile":{"path":"/var/log/syslog","content":"a\nb","totalLines":900,"startLine":899}}'),
+        ok('{"vars":{"name":"Tower","version":"7.2.0","timeZone":"Europe/Vienna"},' +
+            '"info":{"os":{"hostname":"tower","distro":"Unraid OS","release":"7.2.0",' +
+            '"kernel":"6.12.24","arch":"x64","uptime":"2026-11-01T08:00:00Z"},' +
+            '"cpu":{"brand":"Ryzen 7 5700G","cores":8,"threads":16}}}'),
+        ok('{"metrics":{"cpu":{"percentTotal":12.5},"memory":{"total":"34359738368",' +
+            '"used":8589934592,"available":"25769803776","percentTotal":25.0,"swapTotal":0,' +
+            '"swapUsed":0}}}'),
+        ok('{"services":[{"name":"unraid-api","online":true,"version":"4.10.0"},' +
+            '{"name":"flash-backup","online":null,"version":null}]}'),
+        ok('{"upsDevices":[{"id":"ups","name":"APC","model":"Back-UPS 700","status":"Online",' +
+            '"battery":{"chargeLevel":100,"estimatedRuntime":2400,"health":"Good"},' +
+            '"power":{"loadPercentage":18,"inputVoltage":230.0,"outputVoltage":230.0}}]}'),
+        ok('{"logFiles":[{"name":"syslog","path":"/var/log/syslog","size":51200,' +
+            '"modifiedAt":"2026-11-04T10:00:00Z"}]}'),
+        ok('{"logFile":{"path":"/var/log/syslog","content":"a\nb","totalLines":900,' +
+            '"startLine":899}}'),
         ok('{"logFile":{"path":"/var/log/syslog","content":"","totalLines":900,"startLine":null}}')
     ]);
     def v as Versions init version($f.c);
@@ -419,11 +432,18 @@ func testReadLogChecksPath() {
 
 # --- storage ------------------------------------------------------------------
 
-def const DISK_JSON as string init '{"id":"s:d1","idx":1,"name":"disk1","device":"sdb","type":"DATA","status":"DISK_OK","size":"3907018532","fsSize":3905920000,"fsFree":"1000000","fsUsed":2905920000,"fsType":"xfs","temp":null,"numErrors":"0","isSpinning":false,"rotational":true}';
+def const DISK_JSON as string init '{"id":"s:d1","idx":1,"name":"disk1","device":"sdb",' +
+    '"type":"DATA","status":"DISK_OK","size":"3907018532","fsSize":3905920000,"fsFree":"1000000",' +
+    '"fsUsed":2905920000,"fsType":"xfs","temp":null,"numErrors":"0","isSpinning":false,' +
+    '"rotational":true}';
 
-def const PARITY_JSON as string init '{"status":"COMPLETED","running":false,"paused":false,"correcting":true,"progress":100,"errors":0,"speed":"180.5","duration":36000,"date":"2026-10-01T03:00:00Z"}';
+def const PARITY_JSON as string init '{"status":"COMPLETED","running":false,"paused":false,' +
+    '"correcting":true,"progress":100,"errors":0,"speed":"180.5","duration":36000,' +
+    '"date":"2026-10-01T03:00:00Z"}';
 
-def const ARRAY_JSON as string init '{"state":"STARTED","capacity":{"kilobytes":{"free":"1000000","used":"2905920000","total":"3906920000"}},"parityCheckStatus":' +
+def const ARRAY_JSON as string init '{"state":"STARTED",' +
+    '"capacity":{"kilobytes":{"free":"1000000","used":"2905920000","total":"3906920000"}},' +
+    '"parityCheckStatus":' +
     PARITY_JSON + ',"parities":[],"disks":[' + DISK_JSON + '],"caches":[]}';
 
 func testArray() {
@@ -483,7 +503,10 @@ func testArrayChanges() {
     testing.assertFalse(json.has($seen[5].variables, "/input/slot"));
 }
 
-def const PHYSICAL_JSON as string init '{"id":"s:p1","device":"/dev/sdb","name":"WDC WD40EFRX","vendor":"WDC","type":"HD","size":4000787030016,"serialNum":"WD-1","firmwareRevision":"82.00A82","interfaceType":"SATA","smartStatus":"OK","temperature":null,"isSpinning":true}';
+def const PHYSICAL_JSON as string init '{"id":"s:p1","device":"/dev/sdb","name":"WDC WD40EFRX",' +
+    '"vendor":"WDC","type":"HD","size":4000787030016,"serialNum":"WD-1",' +
+    '"firmwareRevision":"82.00A82","interfaceType":"SATA","smartStatus":"OK","temperature":null,' +
+    '"isSpinning":true}';
 
 func testDisksAndShares() {
     def f as Fake init fake([
@@ -491,7 +514,8 @@ func testDisksAndShares() {
         ok('{"assignableDisks":[]}'),
         ok('{"disk":' + PHYSICAL_JSON + '}'),
         ok('{"disk":null}'),
-        ok('{"shares":[{"id":"s:appdata","name":"appdata","comment":"","free":"100","used":200,"size":300,"cache":true,"include":["disk1"],"exclude":null}]}')
+        ok('{"shares":[{"id":"s:appdata","name":"appdata","comment":"","free":"100","used":200,' +
+            '"size":300,"cache":true,"include":["disk1"],"exclude":null}]}')
     ]);
     def d as list of Disk init disks($f.c);
     testing.assertEqual($d[0].size, 4000787030016);
@@ -534,7 +558,10 @@ func testParity() {
 
 # --- containers ---------------------------------------------------------------
 
-def const CONTAINER_JSON as string init '{"id":"s:c1","names":["/plex"],"image":"plexinc/pms-docker","state":"RUNNING","status":"Up 3 hours","autoStart":true,"webUiUrl":"http://tower:32400/web","isUpdateAvailable":false,"created":1761900000,"ports":[{"ip":"0.0.0.0","privatePort":32400,"publicPort":32400,"type":"TCP"}]}';
+def const CONTAINER_JSON as string init '{"id":"s:c1","names":["/plex"],' +
+    '"image":"plexinc/pms-docker","state":"RUNNING","status":"Up 3 hours","autoStart":true,' +
+    '"webUiUrl":"http://tower:32400/web","isUpdateAvailable":false,"created":1761900000,' +
+    '"ports":[{"ip":"0.0.0.0","privatePort":32400,"publicPort":32400,"type":"TCP"}]}';
 
 func testContainers() {
     def f as Fake init fake([
@@ -578,7 +605,8 @@ func testContainerChanges() {
         ok('{"docker":{"updateAllContainers":[' + CONTAINER_JSON + ']}}'),
         ok('{"docker":{"removeContainer":true}}'),
         ok('{"docker":{"removeContainer":false}}'),
-        ok('{"docker":{"logs":{"lines":[{"timestamp":"2026-11-04T10:00:00Z","message":"ready"}],"cursor":"2026-11-04T10:00:00Z"}}}'),
+        ok('{"docker":{"logs":{"lines":[{"timestamp":"2026-11-04T10:00:00Z","message":"ready"}],' +
+            '"cursor":"2026-11-04T10:00:00Z"}}}'),
         ok('{"docker":{"updateAutostartConfiguration":true}}')
     ]);
     testing.assertEqual(startContainer($f.c, "s:c1").state, "RUNNING");
@@ -626,12 +654,15 @@ func testIdsAreChecked() {
 
 # --- virtual machines ---------------------------------------------------------
 
-def const VMS_OFF as string init '{"vms":{"domains":[{"id":"s:1f2e","name":"win11","state":"SHUTOFF"}]}}';
+def const VMS_OFF as string init '{"vms":{"domains":[{"id":"s:1f2e","name":"win11",' +
+    '"state":"SHUTOFF"}]}}';
 
-def const VMS_ON as string init '{"vms":{"domains":[{"id":"s:1f2e","name":"win11","state":"RUNNING"}]}}';
+def const VMS_ON as string init '{"vms":{"domains":[{"id":"s:1f2e","name":"win11",' +
+    '"state":"RUNNING"}]}}';
 
 func testVms() {
-    def f as Fake init fake([ok(VMS_OFF), ok(VMS_OFF), ok(VMS_OFF), ok('{"vms":{"domains":null}}')]);
+    def gone as string init '{"vms":{"domains":null}}';
+    def f as Fake init fake([ok(VMS_OFF), ok(VMS_OFF), ok(VMS_OFF), ok($gone)]);
     testing.assertEqual(vms($f.c)[0].name, "win11");
     testing.assertEqual(vm($f.c, "1f2e").state, "SHUTOFF");
     testing.assertEqual(vmByName($f.c, "win11").id, "s:1f2e");
@@ -694,13 +725,16 @@ func testWaitVmChecksState() {
 
 # --- notifications ------------------------------------------------------------
 
-def const NOTE_JSON as string init '{"id":"s:n1","title":"Array","subject":"Disk 3","description":"hot","importance":"WARNING","link":null,"type":"UNREAD","timestamp":"2026-11-04T09:00:00Z"}';
+def const NOTE_JSON as string init '{"id":"s:n1","title":"Array","subject":"Disk 3",' +
+    '"description":"hot","importance":"WARNING","link":null,"type":"UNREAD",' +
+    '"timestamp":"2026-11-04T09:00:00Z"}';
 
 func testNotifications() {
     def f as Fake init fake([
         ok('{"notifications":{"list":[' + NOTE_JSON + ']}}'),
         ok('{"notifications":{"list":[]}}'),
-        ok('{"notifications":{"overview":{"unread":{"info":1,"warning":2,"alert":0,"total":3},"archive":{"info":5,"warning":0,"alert":1,"total":6}}}}'),
+        ok('{"notifications":{"overview":{"unread":{"info":1,"warning":2,"alert":0,"total":3},' +
+            '"archive":{"info":5,"warning":0,"alert":1,"total":6}}}}'),
         ok('{"createNotification":' + NOTE_JSON + '}'),
         ok('{"notifyIfUnique":{"id":"s:n2"}}'),
         ok('{"notifyIfUnique":null}'),
@@ -762,8 +796,10 @@ func testImportanceChecked() {
 
 func testAdmin() {
     def f as Fake init fake([
-        ok('{"apiKeys":[{"id":"s:k1","name":"ci","description":null,"roles":["VIEWER"],"createdAt":"2026-11-01T00:00:00Z"}]}'),
-        ok('{"apiKey":{"create":{"id":"s:k2","name":"backup","description":"nightly","key":"abc123","roles":["ADMIN"],"createdAt":"2026-11-04T00:00:00Z"}}}'),
+        ok('{"apiKeys":[{"id":"s:k1","name":"ci","description":null,"roles":["VIEWER"],' +
+            '"createdAt":"2026-11-01T00:00:00Z"}]}'),
+        ok('{"apiKey":{"create":{"id":"s:k2","name":"backup","description":"nightly",' +
+            '"key":"abc123","roles":["ADMIN"],"createdAt":"2026-11-04T00:00:00Z"}}}'),
         ok('{"apiKey":{"delete":true}}'),
         ok('{"plugins":[{"name":"unassigned.devices","version":"2026.10.01"}]}'),
         ok('{"flash":{"guid":"0781-5571","vendor":"SanDisk","product":"Cruzer Fit"}}'),

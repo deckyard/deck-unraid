@@ -579,8 +579,10 @@ export def struct FlashBackup {
  *
  * @field kind {string} always `"unraid"` (`ERROR_KIND`)
  * @field message {string} `unraid: <operation>: <what went wrong>`
- * @field status {int} the HTTP status of a failed GraphQL request (401, 403, 502, ...); 0 when there was none
- * @field codes {list of string} each GraphQL error's `extensions.code` (`UNAUTHENTICATED`, `FORBIDDEN`, ...), "" for one without; empty unless the server answered GraphQL errors
+ * @field status {int} the HTTP status of a failed GraphQL request (401, 403, 502, ...); 0 when
+ *   there was none
+ * @field codes {list of string} each GraphQL error's `extensions.code` (`UNAUTHENTICATED`,
+ *   `FORBIDDEN`, ...), "" for one without; empty unless the server answered GraphQL errors
  */
 export def struct UnraidError {
     kind as string,
@@ -667,9 +669,11 @@ func endpointOf(address as string) {
  * A client for a server, with no API key yet. An API key goes over plain
  * `http://` only to a loopback host unless `withPlainHttp` allows it.
  *
- * @param address {string} host name, `host:port` or a full URL; a bare host gets `https://` and `/graphql`
+ * @param address {string} host name, `host:port` or a full URL; a bare host gets `https://` and
+ *   `/graphql`
  * @return {Client} the client; full certificate checking, 1 s polling
- * @throws {Error} kind `"unraid"` when the address is empty, not http(s), or holds credentials, a query or a fragment
+ * @throws {Error} kind `"unraid"` when the address is empty, not http(s), or holds credentials, a
+ *   query or a fragment
  * @example
  *   def c as unraid.Client init unraid.client("tower.local");
  */
@@ -1089,7 +1093,8 @@ export func info(c as Client) as SystemInfo {
     def d as json.Value init run(
         $c,
         "info",
-        'query { vars { name version timeZone } info { os { hostname distro release kernel arch uptime } cpu { brand cores threads } } }',
+        'query { vars { name version timeZone } info { os { hostname distro release kernel arch ' +
+            'uptime } cpu { brand cores threads } } }',
         json.map());
     return SystemInfo{
         name: text($d, "/vars/name"),
@@ -1118,7 +1123,8 @@ export func metrics(c as Client) as Metrics {
     def d as json.Value init run(
         $c,
         "metrics",
-        'query { metrics { cpu { percentTotal } memory { total used available percentTotal swapTotal swapUsed } } }',
+        'query { metrics { cpu { percentTotal } memory { total used available percentTotal ' +
+            'swapTotal swapUsed } } }',
         json.map());
     return Metrics{
         cpuPercent: real($d, "/metrics/cpu/percentTotal", 0.0),
@@ -1167,7 +1173,8 @@ export func upsDevices(c as Client) as list of UpsDevice {
     def d as json.Value init run(
         $c,
         "upsDevices",
-        'query { upsDevices { id name model status battery { chargeLevel estimatedRuntime health } power { loadPercentage inputVoltage outputVoltage } } }',
+        'query { upsDevices { id name model status battery { chargeLevel estimatedRuntime ' +
+            'health } power { loadPercentage inputVoltage outputVoltage } } }',
         json.map());
     def out as list of UpsDevice init [];
     for (def i in 0..count($d, "/upsDevices")) {
@@ -1239,7 +1246,8 @@ export func readLog(c as Client, path as string, lines as int, startLine as int)
     def d as json.Value init run(
         $c,
         "readLog " + shown($path),
-        'query($path: String!, $lines: Int, $startLine: Int) { logFile(path: $path, lines: $lines, startLine: $startLine) { path content totalLines startLine } }',
+        'query($path: String!, $lines: Int, $startLine: Int) { logFile(path: $path, lines: ' +
+            '$lines, startLine: $startLine) { path content totalLines startLine } }',
         $vars);
     return LogChunk{
         path: text($d, "/logFile/path"),
@@ -1252,13 +1260,16 @@ export func readLog(c as Client, path as string, lines as int, startLine as int)
 # --- storage ------------------------------------------------------------------
 
 # The fields asked for an ArrayDisk.
-def const DISK_FIELDS as string init "id idx name device type status size fsSize fsFree fsUsed fsType temp numErrors isSpinning rotational";
+def const DISK_FIELDS as string init "id idx name device type status size fsSize fsFree fsUsed " +
+    "fsType temp numErrors isSpinning rotational";
 
 # The fields asked for a ParityCheck.
-def const PARITY_FIELDS as string init "status running paused correcting progress errors speed duration date";
+def const PARITY_FIELDS as string init "status running paused correcting progress errors speed " +
+    "duration date";
 
 # The fields asked for the array.
-def const ARRAY_FIELDS as string init 'state capacity { kilobytes { free used total } } parityCheckStatus { ' +
+def const ARRAY_FIELDS as string init 'state capacity { kilobytes { free used total } } ' +
+    'parityCheckStatus { ' +
     PARITY_FIELDS + ' } parities { ' + DISK_FIELDS + ' } disks { ' + DISK_FIELDS + ' } caches { ' +
     DISK_FIELDS + ' }';
 
@@ -1391,7 +1402,8 @@ func setArrayState(c as Client, what as string, desired as string, passphrase as
  * Start the array.
  *
  * @param c {Client} the client
- * @param passphrase {string} the passphrase of an encrypted array, "" for none; sent over https:// only
+ * @param passphrase {string} the passphrase of an encrypted array, "" for none; sent over https://
+ *   only
  * @return {StorageArray} the array afterwards
  * @throws {Error} kind `"unraid"` when the server refuses, or a passphrase would go over http://
  */
@@ -1441,7 +1453,8 @@ export func unmountDisk(c as Client, id as string) as ArrayDisk {
     def d as json.Value init run(
         $c,
         "unmountDisk",
-        'mutation($id: PrefixedID!) { array { unmountArrayDisk(id: $id) { ' + DISK_FIELDS + ' } } }',
+        'mutation($id: PrefixedID!) { array { unmountArrayDisk(id: $id) { ' +
+            DISK_FIELDS + ' } } }',
         withVar("id", $id));
     return arrayDiskAt($d, "/array/unmountArrayDisk");
 }
@@ -1490,7 +1503,8 @@ export func clearDiskStats(c as Client, id as string) as null {
 }
 
 # The fields asked for a Disk.
-def const PHYSICAL_FIELDS as string init "id device name vendor type size serialNum firmwareRevision interfaceType smartStatus temperature isSpinning";
+def const PHYSICAL_FIELDS as string init "id device name vendor type size serialNum " +
+    "firmwareRevision interfaceType smartStatus temperature isSpinning";
 
 /**
  * A Disk from its object.
@@ -1706,7 +1720,8 @@ export func cancelParityCheck(c as Client) as null {
 # --- containers ---------------------------------------------------------------
 
 # The fields asked for a Container.
-def const CONTAINER_FIELDS as string init 'id names image state status autoStart webUiUrl isUpdateAvailable created ports { ip privatePort publicPort type }';
+def const CONTAINER_FIELDS as string init 'id names image state status autoStart webUiUrl ' +
+    'isUpdateAvailable created ports { ip privatePort publicPort type }';
 
 /**
  * A container's name as people use it: the first name, without Docker's
@@ -1957,7 +1972,8 @@ export func removeContainer(c as Client, id as string, withImage as bool) as nul
     def d as json.Value init run(
         $c,
         "removeContainer " + shown($id),
-        'mutation($id: PrefixedID!, $withImage: Boolean) { docker { removeContainer(id: $id, withImage: $withImage) } }',
+        'mutation($id: PrefixedID!, $withImage: Boolean) { docker { removeContainer(id: $id, ' +
+            'withImage: $withImage) } }',
         $vars);
     if (not flag($d, "/docker/removeContainer")) {
         fail("removeContainer " + shown($id) + ": the server did not remove it");
@@ -1990,7 +2006,8 @@ export func containerLogs(
     def d as json.Value init run(
         $c,
         "containerLogs " + shown($id),
-        'query($id: PrefixedID!, $since: DateTime, $tail: Int) { docker { logs(id: $id, since: $since, tail: $tail) { lines { timestamp message } cursor } } }',
+        'query($id: PrefixedID!, $since: DateTime, $tail: Int) { docker { logs(id: $id, since: ' +
+            '$since, tail: $tail) { lines { timestamp message } cursor } } }',
         $vars);
     def lines as list of LogLine init [];
     for (def i in 0..count($d, "/docker/logs/lines")) {
@@ -2021,7 +2038,8 @@ export func setAutostart(c as Client, entries as list of Autostart) as null {
     def d as json.Value init run(
         $c,
         "setAutostart",
-        'mutation($entries: [DockerAutostartEntryInput!]!) { docker { updateAutostartConfiguration(entries: $entries) } }',
+        'mutation($entries: [DockerAutostartEntryInput!]!) { docker { ' +
+            'updateAutostartConfiguration(entries: $entries) } }',
         json.set(json.map(), "/entries", $items));
     if (not flag($d, "/docker/updateAutostartConfiguration")) {
         fail("setAutostart: the server did not apply it");
@@ -2239,7 +2257,8 @@ export func waitVm(c as Client, id as string, state as string, timeoutMs as int)
 # --- notifications ------------------------------------------------------------
 
 # The fields asked for a Notification.
-def const NOTIFICATION_FIELDS as string init "id title subject description importance link type timestamp";
+def const NOTIFICATION_FIELDS as string init "id title subject description importance link type " +
+    "timestamp";
 
 /**
  * Check an importance level.
@@ -2346,7 +2365,8 @@ export func notificationOverview(c as Client) as NotificationOverview {
     def d as json.Value init run(
         $c,
         "notificationOverview",
-        'query { notifications { overview { unread { info warning alert total } archive { info warning alert total } } } }',
+        'query { notifications { overview { unread { info warning alert total } archive { info ' +
+            'warning alert total } } } }',
         json.map());
     return NotificationOverview{
         unread: countsAt($d, "/notifications/overview/unread"),
@@ -2488,7 +2508,8 @@ export func deleteNotification(c as Client, id as string, archived as bool) as n
     run(
         $c,
         "deleteNotification " + shown($id),
-        'mutation($id: PrefixedID!, $type: NotificationType!) { deleteNotification(id: $id, type: $type) { unread { total } } }',
+        'mutation($id: PrefixedID!, $type: NotificationType!) { deleteNotification(id: $id, ' +
+            'type: $type) { unread { total } } }',
         json.set(withVar("id", $id), "/type", $kind));
 }
 
@@ -2508,7 +2529,8 @@ export func archiveAll(c as Client, importance as string) as null {
     run(
         $c,
         "archiveAll",
-        'mutation($importance: NotificationImportance) { archiveAll(importance: $importance) { unread { total } } }',
+        'mutation($importance: NotificationImportance) { archiveAll(importance: $importance) { ' +
+            'unread { total } } }',
         $vars);
 }
 
@@ -2550,7 +2572,8 @@ export func apiKeys(c as Client) as list of ApiKey {
  * @param c {Client} the client
  * @param name {string} its name
  * @param description {string} what it is for, "" for none
- * @param roles {list of string} its roles, from `ROLES`; `VIEWER` reads everything, `ADMIN` may do anything
+ * @param roles {list of string} its roles, from `ROLES`; `VIEWER` reads everything, `ADMIN` may do
+ *   anything
  * @return {ApiKey} the key, secret included
  * @throws {Error} kind `"unraid"` on an unknown role, or when the server refuses
  */
@@ -2579,7 +2602,8 @@ export func createApiKey(
     def d as json.Value init run(
         $c,
         "createApiKey " + shown($name),
-        'mutation($input: CreateApiKeyInput!) { apiKey { create(input: $input) { id name description key roles createdAt } } }',
+        'mutation($input: CreateApiKeyInput!) { apiKey { create(input: $input) { id name ' +
+            'description key roles createdAt } } }',
         json.set(json.map(), "/input", $input));
     def p as string init "/apiKey/create";
     return ApiKey{
@@ -2673,7 +2697,8 @@ export func backupFlash(
     def d as json.Value init run(
         $c,
         "backupFlash",
-        'mutation($input: InitiateFlashBackupInput!) { initiateFlashBackup(input: $input) { status jobId } }',
+        'mutation($input: InitiateFlashBackupInput!) { initiateFlashBackup(input: $input) { ' +
+            'status jobId } }',
         json.set(json.map(), "/input", $input));
     return FlashBackup{
         status: text($d, "/initiateFlashBackup/status"),
@@ -2722,7 +2747,8 @@ export func createRcloneRemote(
     def d as json.Value init run(
         $c,
         "createRcloneRemote " + shown($name),
-        'mutation($input: CreateRCloneRemoteInput!) { rclone { createRCloneRemote(input: $input) { name type } } }',
+        'mutation($input: CreateRCloneRemoteInput!) { rclone { ' +
+            'createRCloneRemote(input: $input) { name type } } }',
         json.set(json.map(), "/input", $input));
     return RcloneRemote{
         name: text($d, "/rclone/createRCloneRemote/name"),
@@ -2741,7 +2767,8 @@ export func deleteRcloneRemote(c as Client, name as string) as null {
     def d as json.Value init run(
         $c,
         "deleteRcloneRemote " + shown($name),
-        'mutation($input: DeleteRCloneRemoteInput!) { rclone { deleteRCloneRemote(input: $input) } }',
+        'mutation($input: DeleteRCloneRemoteInput!) { rclone { ' +
+            'deleteRCloneRemote(input: $input) } }',
         json.set(json.map(), "/input", withVar("name", $name)));
     if (not flag($d, "/rclone/deleteRCloneRemote")) {
         fail("deleteRcloneRemote " + shown($name) + ": the server did not delete it");
@@ -2763,6 +2790,7 @@ export func setServerIdentity(c as Client, name as string, comment as string) as
     run(
         $c,
         "setServerIdentity",
-        'mutation($name: String!, $comment: String) { updateServerIdentity(name: $name, comment: $comment) { name } }',
+        'mutation($name: String!, $comment: String) { updateServerIdentity(name: $name, comment: ' +
+            '$comment) { name } }',
         json.set(withVar("name", $name), "/comment", $comment));
 }
