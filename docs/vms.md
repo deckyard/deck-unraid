@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Virtual machines
 
 ```jennifer
@@ -18,6 +15,6 @@ its time or ignore it; `forceStopVm` powers it off and `resetVm` resets it at
 once. `pauseVm` and `resumeVm` freeze and thaw it.
 
 `waitVm(c, id, state, timeoutMs)` checks every `pollMs` (`withPollInterval`,
-1 s by default) and throws when time runs out.
+1 s by default) and throws kind `"timeout"` when time runs out.
 
 The API cannot create virtual machines.

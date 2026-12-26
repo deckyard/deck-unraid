@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Design
 
 ## Scope
@@ -70,7 +67,7 @@ Not in scope:
   before any reply) is a `net.NetError`, kind `"net"`, passed on unchanged
   so its `reason`, `sent` and `replied` stay readable; its message names
   only the host and port.
-- A deadline (`"timeout"`), a reply cut short (`"closed"`) and a cancelled
+- A deadline (`"timeout"`, `waitVm`'s too), a reply cut short (`"closed"`) and a cancelled
   task (`"cancelled"`) keep their kind too, with the operation in the
   message.
 - Any other failure from the `graphql` module is rewrapped as an
@@ -80,8 +77,8 @@ Not in scope:
 
 - HTTPS by default. A request carrying the API key to an `http://` URL
   throws before it connects unless the host is this machine (`LOOPBACK`:
-  `localhost`, `127.0.0.1`, `[::1]`; any other text before the port or
-  path, userinfo included, counts as another host) or `withPlainHttp`
+  `localhost`, `127.0.0.1`, `[::1]`; the host is the one after any
+  userinfo, as `http` reads it) or `withPlainHttp`
   allows it, as in the `github` and `gitlab` decks. The check runs at every request, because
   `Client.url` is a public field, and the order of the builders does not
   matter. Home servers often serve only HTTP, hence the opt-in; with it the
@@ -99,7 +96,7 @@ Not in scope:
 
 ## Testing and validation
 
-- `src/unraid_test.j` (25 tests) is a white-box overlay against a loopback
+- `src/unraid_test.j` is a white-box overlay against a loopback
   fake GraphQL server built on `httpd`: one canned reply per request, with
   each request's document, variables, API key and `Accept` header recorded.
   Assertions are mostly on the documents and variables sent.
@@ -112,6 +109,8 @@ Not in scope:
 ## Known limitations and open questions
 
 - No subscriptions (see Scope).
+- A refusal whose body is not UTF-8 has `status` 0: the `graphql` module does
+  not report it.
 - `vmByName` and `containerByName` return the first match rather than failing
   on duplicate names.
 - The deck strips the `graphql` module's message prefix by text; a change of
@@ -121,6 +120,7 @@ Not in scope:
 
 - Floor `jennifer >=0.29.0`, for declared return types on the exported
   functions. The default binary only.
+- The bundled `graphql` and `uri` modules.
 - `graphql.GraphqlError` with `status` and `codes`, and thrown structs
   classified by kind (`jennifer` `6abf345`, the error-struct work of M28.51
   to M28.57); transport failures as `net.NetError` (M28.65).

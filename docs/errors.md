@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Errors
 
 Every failure the deck raises itself is an `unraid.UnraidError` (kind
@@ -10,8 +7,8 @@ the HTTP status of a failed request and `codes` the GraphQL error codes, so
 `lists.contains($e.codes, "FORBIDDEN")` tells a missing role apart without
 reading the message. The kinds every library shares keep their kind, as a
 plain `Error` with the same `unraid: <operation>:` message: a reply over its
-size cap is `"limit"`, a request past its idle timeout `"timeout"`, a reply cut
-short `"closed"`, a cancelled task `"cancelled"`. A server that cannot be
+size cap is `"limit"`, a request past its idle timeout and a `waitVm` out of
+time `"timeout"`, a reply cut short `"closed"`, a cancelled task `"cancelled"`. A server that cannot be
 reached is a `net.NetError` (kind `"net"`, below).
 The failures:
 

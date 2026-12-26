@@ -329,7 +329,11 @@ func testKeyOverPlainHttpToTheLanIsRefused() {
     }
     # set on the field directly, the URL is checked at the request too; the
     # host is the one after the userinfo, as `http` reads it
-    for (def url in ["http://tower.lan/graphql", "http://127.0.0.1@tower.lan/graphql"]) {
+    for (def url in [
+        "http://tower.lan/graphql",
+        "http://127.0.0.1@tower.lan/graphql",
+        "http://localhost:x@tower.lan/graphql"
+    ]) {
         def direct as Client init withApiKey(client("https://tower.lan"), "test-key_1");
         $direct.url = $url;
         def refused as bool init false;
@@ -708,7 +712,8 @@ func testVmChanges() {
     try {
         waitVm($f.c, "s:1f2e", "RUNNING", 15);
     } catch (e) {
-        $late = strings.contains(messageOf($e), "still SHUTOFF");
+        testing.assertEqual($e.kind, "timeout");
+        $late = strings.contains($e.message, "still SHUTOFF");
     }
     testing.assertTrue($late);
     def seen as list of Seen init finish($f);
@@ -875,4 +880,28 @@ func testTimeoutStaysATimeout() {
     testing.assertEqual($kind, "timeout");
     testing.assertTrue(strings.startsWith($message, "unraid: online: "));
     testing.assertFalse(strings.contains($message, "test-key_1"));
+}
+
+func testUrlErrorsHideThePassword() {
+    for (def bad in [
+        "https://me:hunter2@x y",
+        "https://me:hunter2@x?a=1",
+        "https://me:hun/ter2@x",
+        "ftp://me:hunter2@x"
+    ]) {
+        def failed as bool init false;
+        try {
+            client($bad);
+        } catch (e) {
+            $failed = true;
+            testing.assertFalse(strings.contains(messageOf($e), "ter2"));
+        }
+        testing.assertTrue($failed);
+    }
+}
+
+func testIntegersOutsideInt64() {
+    def d as json.Value init json.decode('{"n":92233720368547758070}');
+    testing.assertEqual(whole($d, "/n", -1), -1);
+    testing.assertEqual(text($d, "/n"), "92233720368547758070");
 }

@@ -38,6 +38,7 @@ use regex;
 use strings;
 use time;
 import "graphql.j" as graphql;
+import "uri.j" as uri;
 
 /** The `kind` of every error the deck throws. */
 export def const ERROR_KIND as string init "unraid";
@@ -630,6 +631,23 @@ func shown(text as string) {
 # --- client -------------------------------------------------------------------
 
 /**
+ * A caller's URL as an error message quotes it: without a user and password.
+ *
+ * @param url {string} the URL
+ * @return {string} the text in double quotes
+ */
+func shownUrl(url as string) {
+    if (not strings.contains($url, "@")) {
+        return shown($url);
+    }
+    def scheme as string init "";
+    if (strings.contains($url, "://")) {
+        $scheme = $url[..strings.indexOf($url, "://") + 3];
+    }
+    return shown($scheme + "...@" + $url[strings.lastIndexOf($url, "@") + 1..]);
+}
+
+/**
  * The endpoint URL for a host name or URL. A bare host gets `https://` and
  * `/graphql`; a URL without a path gets `/graphql`.
  *
@@ -642,15 +660,15 @@ func endpointOf(address as string) {
         fail("the host is empty");
     }
     if (regex.matches("[\\x00-\\x20\\x7f]", $url)) {
-        fail("the address holds a space or control character: " + shown($url));
+        fail("the address holds a space or control character: " + shownUrl($url));
     }
     if (strings.contains($url, "?") or strings.contains($url, "#")) {
-        fail("the address holds a query or fragment: " + shown($url));
+        fail("the address holds a query or fragment: " + shownUrl($url));
     }
     if (not strings.contains($url, "://")) {
         $url = "https://" + $url;
     } elseif (not regex.matches("^https?://", strings.lower($url))) {
-        fail("the address is not http:// or https://: " + shown($url));
+        fail("the address is not http:// or https://: " + shownUrl($url));
     }
     while (strings.endsWith($url, "/")) {
         $url = $url[..len($url) - 1];
@@ -792,10 +810,12 @@ export func withPollInterval(c as Client, ms as int) as Client {
 func checkPlain(c as Client) {
     if ($c.apiKey != "" and strings.startsWith(strings.lower($c.url), "http://") and
         not $c.allowPlainHttp) {
-        def m as regex.Match init regex.find(
-            '^[Hh][Tt][Tt][Pp]://(\[[0-9A-Fa-f:.]+\]|[^:/]+)',
-            $c.url);
-        def host as string init strings.lower($m.groups[0]);
+        def host as string init "";
+        try {
+            $host = strings.lower(uri.parse($c.url).host);
+        } catch (e) {
+            fail("the endpoint URL is malformed");
+        }
         if (not lists.contains(LOOPBACK, $host)) {
             fail("plain http to " + shown($host) +
                 " would send the API key in clear: use https, or withPlainHttp");
@@ -940,7 +960,15 @@ func text(v as json.Value, ptr as string) {
         return json.asString($v, $ptr);
     }
     if ($t == "int") {
-        return convert.toString(json.asInt($v, $ptr));
+        # Outside int64: `asInt` refuses it, its JSON text is every digit.
+        try {
+            return convert.toString(json.asInt($v, $ptr));
+        } catch (e) {
+            if ($e.kind != "json") {
+                throw $e;
+            }
+            return json.encode(json.get($v, $ptr));
+        }
     }
     if ($t == "float") {
         return convert.toString(json.asFloat($v, $ptr));
@@ -961,7 +989,14 @@ func text(v as json.Value, ptr as string) {
 func whole(v as json.Value, ptr as string, missing as int) {
     def t as string init json.typeOf($v, $ptr);
     if ($t == "int") {
-        return json.asInt($v, $ptr);
+        try {
+            return json.asInt($v, $ptr);
+        } catch (e) {
+            if ($e.kind != "json") {
+                throw $e;
+            }
+            return $missing;
+        }
     }
     if ($t == "float") {
         # Past what an int holds it is no size or count anyone reports.
@@ -2230,7 +2265,8 @@ export func resetVm(c as Client, id as string) as null {
  * @param state {string} the state to wait for, one of `VM_STATES`
  * @param timeoutMs {int} how long to wait at most
  * @return {Vm} the machine in that state
- * @throws {Error} kind `"unraid"` on an unknown state, or when time runs out
+ * @throws {UnraidError} kind `"unraid"` on an unknown state
+ * @throws {Error} kind `"timeout"` when time runs out
  */
 export func waitVm(c as Client, id as string, state as string, timeoutMs as int) as Vm {
     if (not lists.contains(VM_STATES, $state)) {
@@ -2247,8 +2283,11 @@ export func waitVm(c as Client, id as string, state as string, timeoutMs as int)
             return $m;
         }
         if (time.unixNanos(time.utc()) / 1000000.0 + $pause > $deadline) {
-            fail("waitVm " + shown($id) + ": still " + $m.state + " after " +
-                convert.toString($timeoutMs) + " ms");
+            throw Error{
+                kind: "timeout",
+                message: "unraid: waitVm " + shown($id) + ": still " + $m.state + " after " +
+                    convert.toString($timeoutMs) + " ms"
+            };
         }
         time.sleep(time.fromMilliseconds($pause));
     }
