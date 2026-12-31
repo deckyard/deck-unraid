@@ -719,8 +719,8 @@ export func withApiKey(c as Client, key as string) as Client {
 }
 
 /**
- * Allow the API key over plain `http://` to a host that is not loopback
- * (`localhost`, 127.0.0.0/8, `[::1]`), such as an Unraid server on the LAN
+ * Allow the API key over plain `http://` to a host other than this machine
+ * (`localhost`, `127.0.0.1`, `[::1]`), such as an Unraid server on the LAN
  * without HTTPS. Without it, a request with a key to such a host throws
  * before it connects. The key then crosses the network unencrypted: use it
  * on a trusted network only.
